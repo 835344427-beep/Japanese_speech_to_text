@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日本語音声認識</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        #startBtn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        #startBtn:hover {
+            background-color: #45a049;
+        }
+        
+        #stopBtn {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        #stopBtn:hover {
+            background-color: #d32f2f;
+        }
+        
+        #copyBtn {
+            background-color: #2196F3;
+            color: white;
+        }
+        
+        #copyBtn:hover {
+            background-color: #1976D2;
+        }
+        
+        #clearBtn {
+            background-color: #ff9800;
+            color: white;
+        }
+        
+        #clearBtn:hover {
+            background-color: #f57c00;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        
+        .recording {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        
+        .result-box {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 20px;
+            min-height: 200px;
+            margin-top: 20px;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        
+        .instructions {
+            background-color: #e8f5e9;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        
+        .language-selector {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        select {
+            padding: 8px 15px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>日本語音声認識ツール</h1>
+        
+        <div class="language-selector">
+            <label for="language">認識言語:</label>
+            <select id="language">
+                <option value="ja-JP">日本語</option>
+                <option value="en-US">英語</option>
+                <option value="zh-CN">中国語</option>
+            </select>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn">🎤 録音開始</button>
+            <button id="stopBtn" disabled>⏹️ 停止</button>
+            <button id="copyBtn">📋 コピー</button>
+            <button id="clearBtn">🗑️ クリア</button>
+        </div>
+        
+        <div id="status" class="status"></div>
+        
+        <div class="result-box" id="result" contenteditable="true">
+            ここに認識結果が表示されます...
+        </div>
+        
+        <div class="instructions">
+            <h3>使い方:</h3>
+            <ol>
+                <li>「録音開始」ボタンをクリック</li>
+                <li>マイクへのアクセス許可を許可してください</li>
+                <li>日本語で話してください</li>
+                <li>「停止」ボタンをクリックして録音終了</li>
+                <li>認識結果は自動的に表示されます</li>
+                <li>「コピー」ボタンでテキストをコピーできます</li>
+            </ol>
+            <p><strong>注意:</strong> このツールはブラウザの音声認識機能を使用しています。</p>
+        </div>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const resultDiv = document.getElementById('result');
+        const statusDiv = document.getElementById('status');
+        const languageSelect = document.getElementById('language');
+        
+        let recognition;
+        let isRecording = false;
+        
+        // 音声認識APIの対応状況を確認
+        window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!window.SpeechRecognition) {
+            alert('このブラウザは音声認識をサポートしていません。ChromeやEdgeをお試しください。');
+        } else {
+            recognition = new SpeechRecognition();
+            recognition.lang = languageSelect.value;
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            
+            recognition.onstart = function() {
+                isRecording = true;
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                statusDiv.textContent = "録音中...";
+                statusDiv.className = "status recording";
+            };
+            
+            recognition.onresult = function(event) {
+                let finalTranscript = '';
+                let interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                
+                if (finalTranscript) {
+                    resultDiv.innerHTML = finalTranscript + '<br>' + resultDiv.innerHTML;
+                } else if (interimTranscript) {
+                    resultDiv.innerHTML = interimTranscript + '<br>' + resultDiv.innerHTML;
+                }
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('音声認識エラー:', event.error);
+                statusDiv.textContent = "エラー: " + event.error;
+                isRecording = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            };
+            
+            recognition.onend = function() {
+                isRecording = false;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                statusDiv.textContent = "録音停止";
+                statusDiv.className = "status";
+            };
+        }
+        
+        // イベントリスナー
+        startBtn.addEventListener('click', () => {
+            try {
+                recognition.lang = languageSelect.value;
+                recognition.start();
+            } catch (error) {
+                console.error('録音開始エラー:', error);
+                statusDiv.textContent = "録音開始に失敗しました";
+            }
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            if (isRecording) {
+                recognition.stop();
+            }
+        });
+        
+        copyBtn.addEventListener('click', () => {
+            const text = resultDiv.innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                statusDiv.textContent = "クリップボードにコピーしました！";
+                setTimeout(() => {
+                    statusDiv.textContent = "";
+                }, 2000);
+            });
+        });
+        
+        clearBtn.addEventListener('click', () => {
+            resultDiv.textContent = "";
+        });
+        
+        languageSelect.addEventListener('change', () => {
+            if (recognition) {
+                recognition.lang = languageSelect.value;
+            }
+        });
+    </script>
+</body>
+</html>
